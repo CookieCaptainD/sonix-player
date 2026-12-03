@@ -4828,10 +4828,33 @@ int audio_external_write(const void *frames, int count) {
 		return 0;
 	}
 
+	// The software volume: on a USB-C device with no hardware control of its
+	// own, the DAC attenuation is not in the path and the level is applied to
+	// the samples here instead -- the same swvolume the music playback path
+	// uses. A mutable copy, because the caller owns `frames`.
+	void *swbuf = NULL;
+	const void *src = frames;
+	if (swvolume_active()) {
+		size_t bytes = (size_t)count * (size_t)external_frame_bytes;
+		swbuf = malloc(bytes);
+		if (swbuf) {
+			memcpy(swbuf, frames, bytes);
+			int samples = count * external_channels;
+			if (external_bits == 16) {
+				swvolume_apply_s16((short *)swbuf, samples);
+			} else if (external_bits == 32) {
+				swvolume_apply_s32((int32_t *)swbuf, samples);
+			} else if (external_bits == 24) {
+				swvolume_apply_s24_3le((unsigned char *)swbuf, samples);
+			}
+			src = swbuf;
+		}
+	}
+
 	int written = 0;
 	long last_progress_ms = log_ms();
 	while (written < count) {
-		const void *chunk = (const char *)frames + (size_t)written * external_frame_bytes;
+		const void *chunk = (const char *)src + (size_t)written * external_frame_bytes;
 		if (pcm_takes_s24(external_pcm, external_bits)) {
 			chunk = s24_from_s32(&external_s24, chunk, (size_t)(count - written) * (size_t)external_channels);
 		}
@@ -4873,6 +4896,7 @@ int audio_external_write(const void *frames, int count) {
 		break;
 	}
 
+	free(swbuf);
 	pthread_mutex_unlock(&external_lock);
 	return written;
 }
