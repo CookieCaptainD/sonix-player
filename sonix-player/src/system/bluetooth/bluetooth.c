@@ -3641,6 +3641,41 @@ static void post_device_job(job_type_t type, const char *mac) {
 }
 
 void bluetooth_pair(const char *mac) { post_device_job(JOB_PAIR, mac); }
+
+// Pairing prompts (agent requests surfaced to UI)
+static char pin_device[BT_MAC_MAX];
+static char pin_display[32];
+
+bool bluetooth_pin_pending(void) { return btstack_pair_request_pending(); }
+
+const char *bluetooth_pin_pending_device(void) {
+	char dev[BT_MAC_MAX], pk[32];
+	btstack_pair_request_info(dev, sizeof(dev), pk, sizeof(pk));
+	snprintf(pin_device, sizeof(pin_device), "%s", dev);
+	return pin_device;
+}
+
+int bluetooth_pin_mode(void) {
+	switch (btstack_pair_request_type()) {
+	case BTSTACK_PAIR_PIN: return 0;
+	case BTSTACK_PAIR_PASSKEY: return 1;
+	case BTSTACK_PAIR_CONFIRM: return 2;
+	case BTSTACK_PAIR_DISPLAY: return 3;
+	case BTSTACK_PAIR_AUTHORIZE: return 4;
+	default: return -1;
+	}
+}
+
+const char *bluetooth_pin_display(void) {
+	char dev[BT_MAC_MAX], pk[32];
+	btstack_pair_request_info(dev, sizeof(dev), pk, sizeof(pk));
+	snprintf(pin_display, sizeof(pin_display), "%s", pk);
+	return pin_display;
+}
+
+void bluetooth_submit_pin(const char *pin) { btstack_pair_request_reply(pin); }
+
+void bluetooth_cancel_pin(void) { btstack_pair_request_cancel(); }
 void bluetooth_connect(const char *mac) { post_device_job(JOB_CONNECT, mac); }
 void bluetooth_disconnect(const char *mac) { post_device_job(JOB_DISCONNECT, mac); }
 void bluetooth_forget(const char *mac) { post_device_job(JOB_FORGET, mac); }
