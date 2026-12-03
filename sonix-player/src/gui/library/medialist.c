@@ -3097,7 +3097,7 @@ static void sort_clicked_cb(lv_event_t *e) {
 		[SORT_NAME_AZ] = "medialist_sort_name_az",	   [SORT_NAME_ZA] = "medialist_sort_name_za",
 		[SORT_ADDED_NEW] = "medialist_sort_added_new", [SORT_ADDED_OLD] = "medialist_sort_added_old",
 		[SORT_YEAR_UP] = "medialist_sort_year_up",	   [SORT_YEAR_DOWN] = "medialist_sort_year_down",
-		[SORT_ARTIST_AZ] = "medialist_sort_artist_year_az", [SORT_ARTIST_ZA] = "medialist_sort_artist_year_za",
+		[SORT_ARTIST_AZ] = "medialist_sort_artist_az", [SORT_ARTIST_ZA] = "medialist_sort_artist_za",
 	};
 	int n = SORT_YEAR_UP;
 	if (sort_can_year(p->kind, p->filter)) {
