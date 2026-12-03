@@ -3099,16 +3099,22 @@ static void sort_clicked_cb(lv_event_t *e) {
 		[SORT_YEAR_UP] = "medialist_sort_year_up",	   [SORT_YEAR_DOWN] = "medialist_sort_year_down",
 		[SORT_ARTIST_AZ] = "medialist_sort_artist_az", [SORT_ARTIST_ZA] = "medialist_sort_artist_za",
 	};
-	int n = SORT_YEAR_UP;
-	if (sort_can_year(p->kind, p->filter)) {
-		n += 2;
-	}
-	if (sort_can_artist(p->kind, p->filter)) {
-		n += 2;
-	}
+	int n = 0;
 	popover_item_t items[SORT_CHOICES];
-	for (int i = 0; i < n; i++) {
-		items[i] = (popover_item_t){labels[i], sort_picked, (void *)(intptr_t)i, i == (int)current};
+	/* Album-artist choices first; enum values remain stable for callers. */
+	if (sort_can_artist(p->kind, p->filter)) {
+		items[n++] = (popover_item_t){labels[SORT_ARTIST_AZ], sort_picked, (void *)(intptr_t)SORT_ARTIST_AZ,
+									 current == SORT_ARTIST_AZ};
+		items[n++] = (popover_item_t){labels[SORT_ARTIST_ZA], sort_picked, (void *)(intptr_t)SORT_ARTIST_ZA,
+									 current == SORT_ARTIST_ZA};
+	}
+	items[n++] = (popover_item_t){labels[SORT_NAME_AZ], sort_picked, (void *)(intptr_t)SORT_NAME_AZ, current == SORT_NAME_AZ};
+	items[n++] = (popover_item_t){labels[SORT_NAME_ZA], sort_picked, (void *)(intptr_t)SORT_NAME_ZA, current == SORT_NAME_ZA};
+	items[n++] = (popover_item_t){labels[SORT_ADDED_NEW], sort_picked, (void *)(intptr_t)SORT_ADDED_NEW, current == SORT_ADDED_NEW};
+	items[n++] = (popover_item_t){labels[SORT_ADDED_OLD], sort_picked, (void *)(intptr_t)SORT_ADDED_OLD, current == SORT_ADDED_OLD};
+	if (sort_can_year(p->kind, p->filter)) {
+		items[n++] = (popover_item_t){labels[SORT_YEAR_UP], sort_picked, (void *)(intptr_t)SORT_YEAR_UP, current == SORT_YEAR_UP};
+		items[n++] = (popover_item_t){labels[SORT_YEAR_DOWN], sort_picked, (void *)(intptr_t)SORT_YEAR_DOWN, current == SORT_YEAR_DOWN};
 	}
 	sort_menu_panel = p;
 	popover_show(lv_event_get_current_target(e), items, n);
