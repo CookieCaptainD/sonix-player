@@ -367,10 +367,19 @@ static void relabel_everything(const table_t *from, const table_t *to) {
 // public
 // ---------------------------------------------------------------------------
 
-void lang_init(const char *dir) {
-	if (dir && dir[0]) {
+static bool try_load_lang(const char *dir, const char *name) {
+	char path[512];
+	snprintf(path, sizeof(path), "%s/%s.ini", dir, name);
+	if (load_file(&live, path)) {
 		snprintf(dir_path, sizeof(dir_path), "%s", dir);
+		snprintf(current, sizeof(current), "%s", name);
+		printf("lang: %s, %d texts from %s\n", current, live.count, path);
+		return true;
 	}
+	return false;
+}
+
+void lang_init(const char *dir) {
 	table_reset(&live);
 
 	// With no line in the config nobody has chosen yet: this is the first boot,
@@ -379,26 +388,58 @@ void lang_init(const char *dir) {
 	// reading whatever theirs is, and the first thing that screen asks is which
 	// language to continue in.
 	const char *chosen = config_get("ui", "language", NULL);
-	snprintf(current, sizeof(current), "%s", chosen ? chosen : LANG_FIRST_BOOT);
+	const char *name = chosen ? chosen : LANG_FIRST_BOOT;
 
-	char path[512];
-	path_for(path, sizeof(path), current);
-	if (load_file(&live, path)) {
-		printf("lang: %s, %d texts from %s\n", current, live.count, path);
-	} else {
-		// Without the language file, the interface shows bare tags --
-		// deliberately ugly, because that is the unmistakable sign the .ini
-		// files were not installed
-		fprintf(stderr, "lang: no %s.ini in %s: THE TAGS WILL SHOW. Install the language files.\n", current,
-				dir_path);
-		if (strcmp(current, LANG_FIRST_BOOT) != 0) {
-			path_for(path, sizeof(path), LANG_FIRST_BOOT);
-			if (load_file(&live, path)) {
-				snprintf(current, sizeof(current), LANG_FIRST_BOOT);
-				printf("lang: falling back to %s, %d texts\n", LANG_FIRST_BOOT, live.count);
+	const char *candidates[] = {
+		(dir && dir[0]) ? dir : LANG_DIR, LANG_DIR, "../assets/R1/usr/resource/sonix/language", "../assets/R3PII/usr/resource/sonix/language", "../assets/common/usr/resource/sonix/language", "assets/R1/usr/resource/sonix/language", "assets/common/usr/resource/sonix/language",
+	};
+
+	size_t n = sizeof(candidates) / sizeof(candidates[0]);
+	for (size_t i = 0; i < n; i++) {
+		if (!candidates[i] || !candidates[i][0]) {
+			continue;
+		}
+		/* avoid retrying the same directory */
+		bool seen = false;
+		for (size_t j = 0; j < i; j++) {
+			if (candidates[j] && strcmp(candidates[j], candidates[i]) == 0) {
+				seen = true;
+				break;
+			}
+		}
+		if (seen) {
+			continue;
+		}
+		if (try_load_lang(candidates[i], name)) {
+			return;
+		}
+	}
+
+	// Without the language file, the interface shows bare tags --
+	// deliberately ugly, because that is the unmistakable sign the .ini
+	// files were not installed. Try English in the same candidate dirs.
+	fprintf(stderr, "lang: no %s.ini in %s: THE TAGS WILL SHOW. Install the language files.\n", name, (dir && dir[0]) ? dir : dir_path);
+	if (strcmp(name, LANG_FIRST_BOOT) != 0) {
+		for (size_t i = 0; i < n; i++) {
+			if (!candidates[i] || !candidates[i][0]) {
+				continue;
+			}
+			bool seen = false;
+			for (size_t j = 0; j < i; j++) {
+				if (candidates[j] && strcmp(candidates[j], candidates[i]) == 0) {
+					seen = true;
+					break;
+				}
+			}
+			if (seen) {
+				continue;
+			}
+			if (try_load_lang(candidates[i], LANG_FIRST_BOOT)) {
+				return;
 			}
 		}
 	}
+	snprintf(current, sizeof(current), "%s", name);
 }
 
 const char *tr(const char *text) {
@@ -560,8 +601,7 @@ void lang_display_name(const char *name, char *out, size_t size) {
 	size_t w = 0;
 	for (const char *p = name; *p && w + 1 < size;) {
 		int d0, d1, d2, d3;
-		if (p[0] == '#' && (p[1] == 'U' || p[1] == 'u') && (d0 = hex_digit(p[2])) >= 0 &&
-			(d1 = hex_digit(p[3])) >= 0 && (d2 = hex_digit(p[4])) >= 0 && (d3 = hex_digit(p[5])) >= 0) {
+		if (p[0] == '#' && (p[1] == 'U' || p[1] == 'u') && (d0 = hex_digit(p[2])) >= 0 && (d1 = hex_digit(p[3])) >= 0 && (d2 = hex_digit(p[4])) >= 0 && (d3 = hex_digit(p[5])) >= 0) {
 			unsigned cp = (unsigned)((d0 << 12) | (d1 << 8) | (d2 << 4) | d3);
 
 			// Code point to UTF-8, and only if the whole sequence fits: half a

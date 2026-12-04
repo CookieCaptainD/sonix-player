@@ -376,8 +376,22 @@ fi
 
 [ -f "$PLAYER_BIN" ] || die "sonix_player is not next to this script."
 
-ASSETS_DIR="$SCRIPT_DIR/assets"
-[ -d "$ASSETS_DIR" ] || die "there is no assets folder next to this script."
+ASSETS_DIR="$SCRIPT_DIR/../assets"
+[ -d "$ASSETS_DIR" ] || die "there is no assets/ folder at the repo root."
+COMMON_DIR="$ASSETS_DIR/common"
+
+# a path the assets bring, in this model's overlay or in common/
+asset_path() {
+	local rel="$1"
+	if [ -e "$ASSETS_DIR/$MODEL_DIR/$rel" ] || [ -L "$ASSETS_DIR/$MODEL_DIR/$rel" ]; then
+		echo "$ASSETS_DIR/$MODEL_DIR/$rel"
+	elif [ -e "$COMMON_DIR/$rel" ] || [ -L "$COMMON_DIR/$rel" ]; then
+		echo "$COMMON_DIR/$rel"
+	else
+		return 1
+	fi
+}
+asset_has() { asset_path "$1" >/dev/null; }
 
 # Which models can be built at all. A stock firmware that is not here is not an
 # error -- it is a model this person does not own.
@@ -505,7 +519,7 @@ remove_stock_paths() {
 		for path in "$SQUASH_DIR"/$pattern; do
 			[ -e "$path" ] || [ -L "$path" ] || continue
 			rel="${path#"$SQUASH_DIR"/}"
-			if [ -e "$ASSETS_DIR/$MODEL_DIR/$rel" ] || [ -L "$ASSETS_DIR/$MODEL_DIR/$rel" ]; then
+			if asset_has "$rel"; then
 				warn "$rel is in the assets: kept"
 				continue
 			fi
@@ -651,7 +665,10 @@ build_one() {
 	# soname is usually a symlink to a versioned file, which the overlay would
 	# leave behind beside the new library: the symlink and that file go, and
 	# every other symlink to the file (libfoo.so) is pointed at the soname.
-	LIB_ASSETS="$(cd "$ASSETS_DIR/$MODEL_DIR" && find usr/lib -maxdepth 1 -type f -name 'lib*.so.*' 2>/dev/null | sort)"
+	LIB_ASSETS="$( (
+		cd "$ASSETS_DIR/$MODEL_DIR" && find usr/lib -maxdepth 1 -type f -name 'lib*.so.*' 2>/dev/null
+		[ -d "$COMMON_DIR/usr/lib" ] && ( cd "$COMMON_DIR" && find usr/lib -maxdepth 1 -type f -name 'lib*.so.*' 2>/dev/null )
+	) | sort -u )"
 	if [ -n "$LIB_ASSETS" ]; then
 		step "[$MODEL_NAME] making room for the updated system libraries"
 
@@ -677,8 +694,8 @@ build_one() {
 
 		# The assets' ntfs-3g has libntfs-3g linked in, and nothing else in
 		# the image uses the stock library.
-		NTFS_ASSET="$ASSETS_DIR/$MODEL_DIR/usr/bin/ntfs-3g"
-		if [ -f "$NTFS_ASSET" ] && ! LC_ALL=C grep -aq 'libntfs-3g\.so\.' "$NTFS_ASSET"; then
+		NTFS_ASSET="$(asset_path usr/bin/ntfs-3g 2>/dev/null || true)"
+		if [ -n "$NTFS_ASSET" ] && [ -f "$NTFS_ASSET" ] && ! LC_ALL=C grep -aq 'libntfs-3g\.so\.' "$NTFS_ASSET"; then
 			for f in "$SQUASH_DIR"/usr/lib/libntfs-3g.so*; do
 				[ -e "$f" ] || [ -L "$f" ] || continue
 				rm -f "$f"
@@ -696,6 +713,12 @@ build_one() {
 	# tar rather than cp: it merges into directories that already exist,
 	# overwrites the files that clash, carries the hidden ones, and behaves the
 	# same way on macOS and on Linux -- none of which is true of `cp -a` on both.
+	# common/ holds assets shared by every model; the model overlay wins on clash.
+	if [ -d "$COMMON_DIR" ]; then
+		( cd "$COMMON_DIR" && tar cf - . ) | ( cd "$SQUASH_DIR" && tar xf - )
+		COMMON_N="$(cd "$COMMON_DIR" && find . -type f | wc -l | tr -d ' ')"
+		say "    common/: $COMMON_N files"
+	fi
 	( cd "$ASSETS_DIR/$MODEL_DIR" && tar cf - . ) | ( cd "$SQUASH_DIR" && tar xf - )
 
 	MODEL_N="$(cd "$ASSETS_DIR/$MODEL_DIR" && find . -type f | wc -l | tr -d ' ')"
@@ -774,6 +797,9 @@ build_one() {
 	# execute where a directory or the owner already has it, is added; nothing
 	# is taken away. Not through symlinks: chmod follows them, and their
 	# targets are paths on the device, not in the image.
+	if [ -d "$COMMON_DIR" ]; then
+		( cd "$COMMON_DIR" && find . ! -type l -print0 ) | ( cd "$SQUASH_DIR" && xargs -0 chmod go+rX )
+	fi
 	( cd "$ASSETS_DIR/$MODEL_DIR" && find . ! -type l -print0 ) | ( cd "$SQUASH_DIR" && xargs -0 chmod go+rX )
 	say "    everything the assets added is readable by all"
 
@@ -786,7 +812,10 @@ build_one() {
 
 	# Anything else the overlay put in a directory of executables, the
 	# libraries, the kernel-module scripts and the init scripts with it.
-	for rel in $(cd "$ASSETS_DIR/$MODEL_DIR" && find usr/bin usr/lib module_driver etc/init.d -type f 2>/dev/null); do
+	for rel in $( (
+		cd "$ASSETS_DIR/$MODEL_DIR" && find usr/bin usr/lib module_driver etc/init.d -type f 2>/dev/null
+		[ -d "$COMMON_DIR" ] && ( cd "$COMMON_DIR" && find usr/bin usr/lib module_driver etc/init.d -type f 2>/dev/null )
+	) | sort -u ); do
 		[ -f "$SQUASH_DIR/$rel" ] || continue
 		chmod 755 "$SQUASH_DIR/$rel"
 	done

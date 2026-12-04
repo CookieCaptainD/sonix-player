@@ -123,7 +123,7 @@ usr/
 ```
 
 The easiest way to get one is to copy `usr/resource/` out of
-`sonix-packer/assets/R3PII/` or `sonix-packer/assets/R1/` into `usr/resource/`
+`assets/R3PII/` or `assets/R1/` into `usr/resource/`
 next to `sonix_player_host`: the language files, the fonts, the images and the
 `system-info.json` of that player come with it.
 
@@ -280,7 +280,7 @@ It builds one image for each stock firmware it finds. With only one of the two
 `.upt` files next to it, it builds that player's image and says it skipped the
 other.
 
-Each model has a complete overlay of its own and nothing is shared.
+Each model has its own overlay. Files in `assets/common/` (if present) are applied to every model before the model-specific overlay.
 
 An overlay mirrors the rootfs from its root, so a file goes to the path it has
 inside the folder. That is how the resource tree gets installed:
