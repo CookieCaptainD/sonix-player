@@ -1202,7 +1202,6 @@ static void name_accept_cb(lv_event_t *e) {
 			return;
 		}
 		gui_notify_popup("playlist_cannot_add_the_track");
-		return;
 	}
 
 	if (picking && pending_many_count > 0) {
