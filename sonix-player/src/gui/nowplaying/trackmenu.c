@@ -1789,8 +1789,10 @@ static void add_to_playlist_cb(void *user) {
 			snprintf(ep.feed_title, sizeof(ep.feed_title), "%.*s", (int)sizeof(ep.feed_title) - 1, state.metadata.album);
 		}
 
-		/* D3/D7: require podcast metadata; never silently add to music-scope playlist. */
-		if (ep.id <= 0 && ep.feed_id <= 0 && ep.enclosure[0] == '\0') {
+		/* D3/D7: require podcast metadata; never silently add to music-scope playlist.
+		 * A local podcast file is still a podcast entry even when state/sidecar
+		 * metadata is missing (keep podcast scope, don't fall back to music). */
+		if (ep.id <= 0 && ep.feed_id <= 0 && ep.enclosure[0] == '\0' && state.current_file[0] == '\0') {
 			toast_error(tr("playlist_cannot_add_the_track"));
 			return;
 		}

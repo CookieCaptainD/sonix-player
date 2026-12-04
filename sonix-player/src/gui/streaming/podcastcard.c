@@ -1558,8 +1558,10 @@ static void add_to_playlist_cb(void *user) {
 		pthread_mutex_unlock(&titles_lock);
 	}
 
-	/* D3/D7: require podcast metadata; never silently add to music-scope playlist. */
-	if (ep.id <= 0 && ep.feed_id <= 0 && ep.enclosure[0] == '\0') {
+	/* D3/D7: require podcast metadata; never silently add to music-scope playlist.
+	 * A local podcast file from the card view is still a podcast entry even when
+	 * podcaststate/sidecar metadata is missing. */
+	if (ep.id <= 0 && ep.feed_id <= 0 && ep.enclosure[0] == '\0' && (!e->path || !e->path[0])) {
 		toast_error(tr("playlist_cannot_add_the_track"));
 		return;
 	}

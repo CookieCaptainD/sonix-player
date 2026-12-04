@@ -582,13 +582,17 @@ static void build_rows(int width) {
 		row->title = lv_label_create(text);
 		lv_obj_add_style(row->title, &theme_style_text, 0);
 		lv_obj_set_width(row->title, LV_PCT(100));
+		lv_obj_set_height(row->title, lv_font_get_line_height(&font_ui_22));
 		lv_label_set_long_mode(row->title, LV_LABEL_LONG_DOT);
+		lv_obj_set_style_text_font(row->title, &font_ui_22, 0);
 		lv_obj_set_event_bubble(row->title, true);
 
 		row->detail = lv_label_create(text);
 		lv_obj_add_style(row->detail, &theme_style_text_dim, 0);
 		lv_obj_set_width(row->detail, LV_PCT(100));
+		lv_obj_set_height(row->detail, lv_font_get_line_height(&font_ui_18));
 		lv_label_set_long_mode(row->detail, LV_LABEL_LONG_DOT);
+		lv_obj_set_style_text_font(row->detail, &font_ui_18, 0);
 		lv_obj_set_event_bubble(row->detail, true);
 
 		row->menu_btn = lv_btn_create(row->button);
