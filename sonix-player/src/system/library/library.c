@@ -7184,6 +7184,16 @@ static void playlist_meta_set_locked(const char *name, library_playlist_kind_t k
 	}
 }
 
+static void playlist_meta_ensure_default_locked(const char *name) {
+	sqlite3_stmt *stmt = NULL;
+	if (sqlite3_prepare_v2(db, "INSERT OR IGNORE INTO playlist_meta(name, kind) VALUES(?,?)", -1, &stmt, NULL) == SQLITE_OK) {
+		sqlite3_bind_text(stmt, 1, name, -1, SQLITE_TRANSIENT);
+		sqlite3_bind_int(stmt, 2, (int)LIBRARY_PLAYLIST_KIND_MUSIC);
+		sqlite3_step(stmt);
+		sqlite3_finalize(stmt);
+	}
+}
+
 static bool playlist_meta_get_locked(const char *name, library_playlist_kind_t *out) {
 	bool ok = false;
 	sqlite3_stmt *stmt = NULL;
@@ -7353,13 +7363,14 @@ bool library_playlist_rename(const char *name, const char *new_name) {
 		ok = exec(sql);
 		if (ok) {
 			sqlite3_stmt *stmt = NULL;
+			bool meta_updated = false;
 			if (sqlite3_prepare_v2(db, "UPDATE playlist_meta SET name=? WHERE name=?", -1, &stmt, NULL) == SQLITE_OK) {
 				sqlite3_bind_text(stmt, 1, new_name, -1, SQLITE_TRANSIENT);
 				sqlite3_bind_text(stmt, 2, name, -1, SQLITE_TRANSIENT);
-				sqlite3_step(stmt);
+				meta_updated = sqlite3_step(stmt) == SQLITE_DONE;
 				sqlite3_finalize(stmt);
 			}
-			if (sqlite3_changes(db) == 0) {
+			if (meta_updated && sqlite3_changes(db) == 0) {
 				// No existing meta row (legacy DB edge case): keep it as music.
 				playlist_meta_set_locked(new_name, LIBRARY_PLAYLIST_KIND_MUSIC);
 			}
@@ -7408,7 +7419,11 @@ bool library_playlist_append(const char *name, const library_playlist_row_t *row
 		return false;
 	}
 	pthread_mutex_lock(&db_lock);
-	bool ok = db && playlist_create_locked(quoted) && playlist_append_locked(quoted, row);
+	bool ok = db && playlist_create_locked(quoted);
+	if (ok) {
+		playlist_meta_ensure_default_locked(name);
+		ok = playlist_append_locked(quoted, row);
+	}
 	if (ok) {
 		bump_generation(GEN_PLAYLISTS);
 	}
@@ -7569,6 +7584,7 @@ library_playlist_writer_t *library_playlist_write_begin(const char *name) {
 		free(writer);
 		return NULL;
 	}
+	playlist_meta_ensure_default_locked(name);
 	writer->owns_transaction = exec_quiet("BEGIN");
 	pthread_mutex_unlock(&db_lock);
 	return writer;
