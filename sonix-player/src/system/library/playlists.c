@@ -677,7 +677,7 @@ int playlists_load(const char *name, char ***paths_out, char ***titles_out, char
 			break;
 		}
 		for (int i = 0; i < got && count < capacity; i++) {
-			if (!page[i].present) {
+			if (!page[i].present && page[i].entry_kind != LIBRARY_PLAYLIST_ENTRY_PODCAST) {
 				continue;
 			}
 			paths[count] = strdup(page[i].path);
