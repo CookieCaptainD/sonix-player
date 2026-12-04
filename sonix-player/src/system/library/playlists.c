@@ -155,18 +155,10 @@ static void tag_decode(const char *in, char *out, size_t out_size) {
 static bool tag_get(const char *line, const char *key, char *out, size_t out_size) {
 	if (out && out_size) out[0] = '\0';
 	if (!line || !key) return false;
-	char needle[64];
+	char needle[80];
 	snprintf(needle, sizeof(needle), ";%s=", key);
 	const char *p = strstr(line, needle);
-	if (!p) {
-		/* also allow at start after #SONIX-PODCAST; */
-		char needle0[64];
-		snprintf(needle0, sizeof(needle0), "%s=", key);
-		if (strncmp(line, needle0, strlen(needle0)) != 0) return false;
-		p = line - 1; /* so p+strlen(needle0)+1 points to value */
-		/* adjust */
-	}
-	/* find value start */
+	if (!p) return false;
 	const char *v = strchr(p, '=');
 	if (!v) return false;
 	v++;
@@ -1190,12 +1182,13 @@ bool playlists_import_kind(const char *source_path, bool overwrite, library_play
 				entry->path = strdup(local);
 			} else {
 				entry->podcast_row.present = false;
-				/* keep path empty or as given but do not block */
-				if (entry->podcast_row.path[0] && access(entry->podcast_row.path, F_OK) != 0) {
-					/* if it's not a real local file, don't claim it's present */
-					/* but keep path if it looks like a local path for later */
+				const char *fallback = entry->podcast_row.path[0] ? entry->podcast_row.path : "";
+				/* Never store a remote URL in local path; enclosure carries it. */
+				if (fallback[0] && strncmp(fallback, "http://", 7) != 0 && strncmp(fallback, "https://", 8) != 0) {
+					entry->path = strdup(fallback);
+				} else {
+					entry->path = strdup("");
 				}
-				entry->path = strdup(entry->podcast_row.path[0] ? entry->podcast_row.path : (resolved[0] ? resolved : ""));
 			}
 			entry->found = true; /* podcast entries are not blocked by missing local file */
 		} else {
