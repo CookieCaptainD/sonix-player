@@ -1722,7 +1722,13 @@ static void add_to_playlist_cb(void *user) {
 		return;
 	}
 
-	if (podcastcache_is_episode(state.current_file)) {
+	bool is_podcast = podcastcache_is_episode(state.current_file);
+	podcaststate_t st = {0};
+	bool have_state = podcaststate_get(state.current_file, &st);
+	if (!is_podcast && have_state && (st.episode_id > 0 || st.feed_id > 0)) {
+		is_podcast = true;
+	}
+	if (is_podcast) {
 		podcast_episode_t ep;
 		memset(&ep, 0, sizeof(ep));
 

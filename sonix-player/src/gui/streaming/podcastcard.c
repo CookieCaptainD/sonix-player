@@ -1499,6 +1499,7 @@ static void add_to_playlist_cb(void *user) {
 	if (p->feed) {
 		const podcast_episode_t *item = podcastpage_feed_episode(e->item);
 		if (!item) {
+			gui_notify_popup("playlist_cannot_add_the_track");
 			return;
 		}
 		playlistpage_add_podcast_episode(item, open_feed.title, open_feed.url, open_feed.image, NULL);
