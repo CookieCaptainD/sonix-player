@@ -8044,7 +8044,7 @@ int library_search(const char *query, int per_category, library_search_cb_t cb, 
 	}
 
 	char like[2 * 256 + 3];
-	if (!search_pattern(query, like, sizeof(like))) {
+	if (!listmatch_build_step1_like(query, like, sizeof(like))) {
 		return 0;
 	}
 
