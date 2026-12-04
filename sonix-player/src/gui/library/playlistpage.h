@@ -35,8 +35,10 @@ void playlistpage_add_track_scope(const char *track_path, playlistpage_scope_t s
 void playlistpage_add_tracks(const char *const *paths, int count);
 
 // Pick a podcast-scope playlist for a podcast episode (adds episode metadata).
+// local_path is optional (downloaded file path); pass NULL when unknown.
 void playlistpage_add_podcast_episode(const podcast_episode_t *ep, const char *feed_title,
-                                      const char *feed_url, const char *feed_image);
+                                      const char *feed_url, const char *feed_image,
+                                      const char *local_path);
 
 // Stars a set of local tracks, in this order, in the background: not a picker,
 // only a card while it works and one that says how it went. A track already

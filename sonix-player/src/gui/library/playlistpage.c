@@ -73,6 +73,7 @@ static podcast_episode_t pending_episode;
 static char pending_feed_title[256];
 static char pending_feed_url[1024];
 static char pending_feed_image[1024];
+static char pending_local_path[512];
 
 static library_playlist_kind_t scope_kind(void) {
 	return current_scope == PLAYLISTPAGE_SCOPE_PODCAST ? LIBRARY_PLAYLIST_KIND_PODCAST : LIBRARY_PLAYLIST_KIND_MUSIC;
@@ -338,7 +339,8 @@ static void row_clicked_cb(lv_event_t *e) {
 
 	if (picking_podcast) {
 		if (playlists_add_podcast_episode(name, &pending_episode, pending_feed_title, pending_feed_url,
-		                                  pending_feed_image, NULL)) {
+		                                  pending_feed_image,
+		                                  pending_local_path[0] ? pending_local_path : NULL)) {
 			toast_success("playlist_track_added");
 			back_btn_cb(NULL); // straight back to where the episode was tapped
 		} else {
@@ -1336,6 +1338,7 @@ static void clear_pending(void) {
 	pending_feed_title[0] = '\0';
 	pending_feed_url[0] = '\0';
 	pending_feed_image[0] = '\0';
+	pending_local_path[0] = '\0';
 }
 
 void playlistpage_open(void) { playlistpage_open_scope(PLAYLISTPAGE_SCOPE_MUSIC); }
@@ -1416,7 +1419,8 @@ void playlistpage_add_tracks(const char *const *paths, int count) {
 }
 
 void playlistpage_add_podcast_episode(const podcast_episode_t *ep, const char *feed_title,
-                                      const char *feed_url, const char *feed_image) {
+                                      const char *feed_url, const char *feed_image,
+                                      const char *local_path) {
 	if (!ep) {
 		return;
 	}
@@ -1428,6 +1432,7 @@ void playlistpage_add_podcast_episode(const podcast_episode_t *ep, const char *f
 	snprintf(pending_feed_title, sizeof(pending_feed_title), "%s", feed_title ? feed_title : "");
 	snprintf(pending_feed_url, sizeof(pending_feed_url), "%s", feed_url ? feed_url : "");
 	snprintf(pending_feed_image, sizeof(pending_feed_image), "%s", feed_image ? feed_image : "");
+	snprintf(pending_local_path, sizeof(pending_local_path), "%s", local_path ? local_path : "");
 	lv_label_set_text(title_label, tr("playlist_add_to_playlist_2"));
 	name_layer_hide();
 	import_layer_hide();
