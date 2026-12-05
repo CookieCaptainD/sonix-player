@@ -8,10 +8,16 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <netinet/in.h>
+
 
 #include "src/system/core/config.h"
 #include "src/system/core/json.h"
@@ -42,6 +48,66 @@ static __thread char cache_last_error[192];
 
 const char *subsonic_last_error(void) { return last_error; }
 const char *subsonic_cache_last_error(void) { return cache_last_error; }
+
+static bool is_tailscale_ipv4(uint32_t addr_host_order) {
+	uint8_t a = (uint8_t)((addr_host_order >> 24) & 0xFF);
+	uint8_t b = (uint8_t)((addr_host_order >> 16) & 0xFF);
+	/* Tailscale CGNAT range: 100.64.0.0/10 */
+	return (a == 100 && b >= 64 && b <= 127);
+}
+
+bool subsonic_tailnet_detect(char *ip_out, size_t ip_out_size) {
+	if (ip_out && ip_out_size) ip_out[0] = '\0';
+	struct ifaddrs *ifas = NULL;
+	if (getifaddrs(&ifas) != 0 || !ifas) return false;
+	bool found = false;
+	for (struct ifaddrs *ifa = ifas; ifa; ifa = ifa->ifa_next) {
+		if (!ifa->ifa_addr || ifa->ifa_addr->sa_family != AF_INET) continue;
+		const struct sockaddr_in *sin = (const struct sockaddr_in *)ifa->ifa_addr;
+		uint32_t addr = ntohl(sin->sin_addr.s_addr);
+		if (is_tailscale_ipv4(addr)) {
+			if (ip_out && ip_out_size) {
+				inet_ntop(AF_INET, &sin->sin_addr, ip_out, (socklen_t)ip_out_size);
+			}
+			found = true;
+			break;
+		}
+	}
+	freeifaddrs(ifas);
+	return found;
+}
+
+bool subsonic_server_is_tailnet(const char *server_url) {
+	if (!server_url || !server_url[0]) return false;
+	const char *p = server_url;
+	if (strncasecmp(p, "http://", 7) == 0) p += 7;
+	else if (strncasecmp(p, "https://", 8) == 0) p += 8;
+	/* MagicDNS */
+	const char *slash = strchr(p, '/');
+	size_t hostlen = slash ? (size_t)(slash - p) : strlen(p);
+	if (hostlen > 7) {
+		/* check for ".ts.net" suffix (case-insensitive) */
+		const char *hostend = p + hostlen;
+		const char *suffix = ".ts.net";
+		size_t sl = strlen(suffix);
+		if (hostlen > sl && strncasecmp(hostend - sl, suffix, sl) == 0) return true;
+	}
+	/* IPv4 literal in 100.64.0.0/10 */
+	char host[256];
+	if (hostlen >= sizeof(host)) hostlen = sizeof(host) - 1;
+	memcpy(host, p, hostlen);
+	host[hostlen] = '\0';
+	/* strip port */
+	char *colon = strrchr(host, ':');
+	if (colon && strchr(host, ':') == colon) *colon = '\0';
+	struct in_addr in;
+	if (inet_pton(AF_INET, host, &in) == 1) {
+		uint32_t addr = ntohl(in.s_addr);
+		return is_tailscale_ipv4(addr);
+	}
+	return false;
+}
+
 
 static void set_error(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void set_error(const char *fmt, ...) {

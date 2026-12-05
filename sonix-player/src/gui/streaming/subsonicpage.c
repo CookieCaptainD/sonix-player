@@ -495,6 +495,24 @@ static void build_settings_screen(gui_config_t *cfg) {
 		}
 	}
 
+	/* tailnet status (optional, no VPN daemon / no libtailscale) */
+	{
+		char ip[64] = "";
+		bool local = subsonic_tailnet_detect(ip, sizeof(ip));
+		bool server_tailnet = subsonic_server_is_tailnet(subsonic_server());
+		lv_obj_t *note = lv_label_create(container);
+		lv_obj_add_style(note, &theme_style_text_dim, 0);
+		lv_obj_set_style_text_font(note, &font_ui_20, 0);
+		lv_obj_set_width(note, lv_pct(100));
+		lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+		if (local)
+			lv_label_set_text_fmt(note, "%s: %s\n%s", tr("subsonic_tailnet_detected"), ip, tr("subsonic_tailnet_hint"));
+		else if (server_tailnet)
+			lv_label_set_text_fmt(note, "%s\n%s", tr("subsonic_tailnet_server"), tr("subsonic_tailnet_hint"));
+		else
+			lv_label_set_text_fmt(note, "%s\n%s", tr("subsonic_tailnet_not_detected"), tr("subsonic_tailnet_hint"));
+	}
+
 	/* populate from saved config */
 	lv_textarea_set_text(server_field, subsonic_server());
 	lv_textarea_set_text(user_field, subsonic_username());

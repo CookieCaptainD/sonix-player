@@ -108,4 +108,8 @@ const char *subsonic_cache_last_error(void);
 // True if path is inside subsonic cache.
 bool subsonic_cache_owns(const char *path);
 
+/* Tailnet (Tailscale) detection — no VPN daemon, no libtailscale. */
+bool subsonic_tailnet_detect(char *ip_out, size_t ip_out_size);
+bool subsonic_server_is_tailnet(const char *server_url);
+
 #endif /* SUBSONIC_H */
