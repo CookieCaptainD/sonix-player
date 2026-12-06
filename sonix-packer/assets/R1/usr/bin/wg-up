@@ -89,6 +89,29 @@ ip link set up dev "$IFACE" >> "$LOG" 2>&1 || {
 	echo "ip link up failed" >> "$LOG"
 	exit 1
 }
+
+# Add routes for AllowedIPs (wg setconf does not install routes).
+# Use wg show as source of truth for what was actually loaded.
+# Skip default routes here; they need policy routing (wg-quick style) and can break endpoint/device connectivity.
+wg show "$IFACE" allowed-ips 2>>"$LOG" | while read -r _peer ips; do
+	[ -n "$ips" ] || continue
+	for route in $(printf '%s' "$ips" | tr ',' ' '); do
+		[ -n "$route" ] || continue
+		[ "$route" = "(none)" ] && continue
+		case "$route" in
+			0.0.0.0/0|::/0)
+				echo "skip default route $route (needs policy routing; use specific AllowedIPs)" >> "$LOG"
+				;;
+			*:*)
+				ip -6 route replace "$route" dev "$IFACE" >> "$LOG" 2>&1 || echo "route add failed $route" >> "$LOG"
+				;;
+			*)
+				ip route replace "$route" dev "$IFACE" >> "$LOG" 2>&1 || echo "route add failed $route" >> "$LOG"
+				;;
+		esac
+	done
+done
+
 echo "ok $ADDR" >> "$LOG"
 echo "wg-up: $IFACE up ($ADDR)"
 exit 0
