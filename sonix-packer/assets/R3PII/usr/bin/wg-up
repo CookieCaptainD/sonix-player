@@ -1,30 +1,70 @@
 #!/bin/sh
-set -e
 CONF="${1:-/usr/data/wireguard/wg0.conf}"
 IFACE="${WG_IFACE:-wg0}"
-if [ ! -f "$CONF" ]; then
+LOG=/tmp/wg-ui.log
+echo "wg-up starting" > "$LOG"
+
+find_conf() {
+	if [ -f "$CONF" ]; then echo "$CONF"; return 0; fi
 	for alt in /usr/data/wireguard/wg0.conf /mnt/sd_0/wireguard/wg0.conf /mnt/sd_0/wg0.conf /usr/data/wg0.conf; do
-		if [ -f "$alt" ]; then
-			CONF="$alt"
-			break
-		fi
+		if [ -f "$alt" ]; then echo "$alt"; return 0; fi
 	done
-fi
-[ -f "$CONF" ] || { echo "wg-up: missing $CONF" >&2; exit 1; }
+	return 1
+}
+
+CONF="$(find_conf)" || { echo "no config found" >> "$LOG"; echo "no config found" >&2; exit 1; }
+
 mkdir -p /usr/data/wireguard
+# normalize CRLF and copy to runtime location
+TMP_CLEAN=/tmp/wg0.clean.$$.conf
+tr -d '\r' < "$CONF" > "$TMP_CLEAN" 2>/dev/null || cp "$CONF" "$TMP_CLEAN"
 if [ "$CONF" != "/usr/data/wireguard/wg0.conf" ]; then
-	cp "$CONF" /usr/data/wireguard/wg0.conf
-	chmod 600 /usr/data/wireguard/wg0.conf
-	CONF=/usr/data/wireguard/wg0.conf
+	cp "$TMP_CLEAN" /usr/data/wireguard/wg0.conf || true
+	chmod 600 /usr/data/wireguard/wg0.conf 2>/dev/null || true
 fi
-ADDR=$(grep -E '^ADDRESS=' "$CONF" | head -n1 | cut -d= -f2-)
-[ -n "$ADDR" ] || { echo "wg-up: ADDRESS missing in $CONF" >&2; exit 1; }
+CONF=/usr/data/wireguard/wg0.conf
+cp "$TMP_CLEAN" "$CONF"
+rm -f "$TMP_CLEAN"
+
+# Accept both custom format (ADDRESS=...) and standard wg format (Address = ...)
+ADDR=$(grep -i '^[[:space:]]*address[[:space:]]*=' "$CONF" | head -n1 | sed 's/^[^=]*=//; s/^[[:space:]]*//; s/[[:space:]]*$//')
+if [ -z "$ADDR" ]; then
+	echo "ADDRESS missing in config" >> "$LOG"
+	echo "ADDRESS missing in config" >&2
+	exit 1
+fi
+
+# Build wg-setconf-compatible file: strip Address/DNS/MTU/Table/PreUp/PostUp/PreDown/PostDown/SaveConfig and our custom ADDRESS line
 TMP=/tmp/wg0.$$.conf
-awk 'BEGIN{p=0} /^$/{p=1;next} p{print}' "$CONF" > "$TMP"
-ip link show "$IFACE" >/dev/null 2>&1 || ip link add dev "$IFACE" type wireguard
-ip address flush dev "$IFACE" 2>/dev/null || true
-ip address add "$ADDR" dev "$IFACE"
-wg setconf "$IFACE" "$TMP"
+awk 'BEGIN{IGNORECASE=1}
+  /^[[:space:]]*$/ { print ""; next }
+  /^[[:space:]]*ADDRESS[[:space:]]*=/ { next }
+  /^[[:space:]]*DNS[[:space:]]*=/ { next }
+  /^[[:space:]]*MTU[[:space:]]*=/ { next }
+  /^[[:space:]]*TABLE[[:space:]]*=/ { next }
+  /^[[:space:]]*(PRE|POST)(UP|DOWN)[[:space:]]*=/ { next }
+  /^[[:space:]]*SAVECONFIG[[:space:]]*=/ { next }
+  { print }
+' "$CONF" > "$TMP"
+
+ip link show "$IFACE" >/dev/null 2>&1 || ip link add dev "$IFACE" type wireguard >> "$LOG" 2>&1 || {
+	echo "ip link add failed (no wireguard support?)" >> "$LOG"
+	rm -f "$TMP"; exit 1
+}
+ip address flush dev "$IFACE" >> "$LOG" 2>&1 || true
+ip address add "$ADDR" dev "$IFACE" >> "$LOG" 2>&1 || {
+	echo "ip addr add failed ($ADDR)" >> "$LOG"
+	rm -f "$TMP"; exit 1
+}
+wg setconf "$IFACE" "$TMP" >> "$LOG" 2>&1 || {
+	echo "wg setconf failed" >> "$LOG"
+	rm -f "$TMP"; exit 1
+}
 rm -f "$TMP"
-ip link set up dev "$IFACE"
+ip link set up dev "$IFACE" >> "$LOG" 2>&1 || {
+	echo "ip link up failed" >> "$LOG"
+	exit 1
+}
+echo "ok $ADDR" >> "$LOG"
 echo "wg-up: $IFACE up ($ADDR)"
+exit 0

@@ -47,6 +47,34 @@ static void read_cmd_line(const char *cmd, char *out, size_t out_size) {
 	pclose(p);
 }
 
+static void read_file_line(const char *path, char *out, size_t out_size) {
+	if (!out || out_size == 0) return;
+	out[0] = '\0';
+	FILE *f = fopen(path, "r");
+	if (!f) return;
+	if (fgets(out, (int)out_size, f)) {
+		size_t n = strlen(out);
+		while (n > 0 && (out[n - 1] == '\n' || out[n - 1] == '\r')) out[--n] = '\0';
+	}
+	fclose(f);
+}
+
+static const char *find_script(const char *name) {
+	static char path[256];
+	const char *candidates[] = {
+		"/mnt/sd_0/%s",
+		"/usr/data/wireguard/%s",
+		"/usr/bin/%s",
+		NULL
+	};
+	for (int i = 0; candidates[i]; i++) {
+		snprintf(path, sizeof(path), candidates[i], name);
+		if (access(path, X_OK) == 0) return path;
+	}
+	/* fall back to name in PATH */
+	return name;
+}
+
 static bool wg_has_config(void) {
 	const char *cfg = getenv("SONIX_WG_CONFIG");
 	if (cfg && *cfg) return file_exists(cfg);
@@ -59,7 +87,7 @@ static bool wg_is_up(void) {
 	return false;
 }
 
-static void run_bg(const char *cmd) {
+static int run_cmd(const char *cmd) {
 	pid_t pid = fork();
 	if (pid == 0) {
 		execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
@@ -68,7 +96,10 @@ static void run_bg(const char *cmd) {
 	if (pid > 0) {
 		int st = 0;
 		waitpid(pid, &st, 0);
+		if (WIFEXITED(st)) return WEXITSTATUS(st);
+		return 1;
 	}
+	return 1;
 }
 
 static void set_status(const char *status, const char *detail) {
@@ -77,6 +108,7 @@ static void set_status(const char *status, const char *detail) {
 }
 
 static void refresh_status(void) {
+	char detail[256] = "";
 	if (!wg_has_config()) {
 		wg_connected = false;
 		set_status("No config", "");
@@ -103,7 +135,7 @@ void wgsettings_update(void) {
 static void action_cb(lv_event_t *e) {
 	(void)e;
 	/* simulator/demo: if wg tools are unavailable, toggle visual state */
-	if (!cmd_ok("command -v wg-up >/dev/null 2>&1") || !cmd_ok("command -v wg >/dev/null 2>&1")) {
+	if (!cmd_ok("command -v wg >/dev/null 2>&1") && !file_exists("/usr/bin/wg")) {
 		wg_connected = !wg_connected;
 		if (wg_connected) {
 			set_status("Connected", "10.7.0.2/24");
@@ -114,12 +146,31 @@ static void action_cb(lv_event_t *e) {
 		}
 		return;
 	}
+
+	char cmd[512];
+	const char *script;
+	int rc;
 	if (wg_connected) {
-		run_bg("wg-down >/tmp/wg-ui.log 2>&1 || ip link del wg0 >/tmp/wg-ui.log 2>&1 || true");
+		script = find_script("wg-down");
+		snprintf(cmd, sizeof(cmd), "%s >/tmp/wg-ui.log 2>&1", script);
 	} else {
-		run_bg("wg-up >/tmp/wg-ui.log 2>&1");
+		script = find_script("wg-up");
+		snprintf(cmd, sizeof(cmd), "%s >/tmp/wg-ui.log 2>&1", script);
 	}
+	rc = run_cmd(cmd);
 	refresh_status();
+	if (!wg_connected && !strstr(lv_label_get_text(status_label), "Connected")) {
+		/* show failure reason if available */
+		char err[160] = "";
+		read_file_line("/tmp/wg-ui.log", err, sizeof(err));
+		if (err[0]) {
+			set_status("Disconnected", err);
+		} else if (rc != 0) {
+			char msg[64];
+			snprintf(msg, sizeof(msg), "Error (exit %d)", rc);
+			set_status("Disconnected", msg);
+		}
+	}
 }
 
 static void screen_loaded_cb(lv_event_t *e) {
@@ -144,6 +195,7 @@ void wgsettings_init(gui_config_t *cfg) {
 	lv_obj_set_width(detail_label, lv_pct(100));
 	lv_obj_set_style_text_align(detail_label, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_style_pad_bottom(detail_label, 12, 0);
+	lv_label_set_long_mode(detail_label, LV_LABEL_LONG_WRAP);
 	lv_label_set_text(detail_label, "");
 
 	lv_obj_t *action_row = settingsrow_add(container, "Connect", NULL, action_cb, NULL);
