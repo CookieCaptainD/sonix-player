@@ -3,6 +3,7 @@
 #include "lvgl/lvgl.h"
 
 #include "src/gui/shell/gui.h"
+#include "src/gui/shell/morepage.h"
 #include "src/gui/shell/settingsrow.h"
 #include "src/gui/shell/switcher.h"
 #include "src/system/core/config.h"
@@ -22,6 +23,7 @@ static void module_toggle_cb(lv_event_t *e) {
 	bool enabled = lv_obj_has_state(sw, LV_STATE_CHECKED);
 	module_registry_set_enabled(module_id, enabled);
 	config_save();
+	morepage_refresh(NULL);
 	gui_notify_popup("modules_restart_note");
 }
 

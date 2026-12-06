@@ -107,7 +107,7 @@ size_t module_registry_collect_more_tiles(grid_entry_t *out, size_t out_cap) {
 	size_t n = 0;
 	for (size_t i = 0; i < g_sonix_builtin_modules_count && i < 64; i++) {
 		const sonix_module_t *m = g_sonix_builtin_modules[i];
-		if (!g_ready[i]) {
+		if (!module_available(m) || !module_enabled_from_config(m->id)) {
 			continue;
 		}
 		for (size_t t = 0; t < m->more_tile_count; t++) {
