@@ -126,3 +126,27 @@ size_t module_registry_collect_more_tiles(grid_entry_t *out, size_t out_cap) {
 	}
 	return n;
 }
+
+size_t module_registry_collect_streaming_tiles(grid_entry_t *out, size_t out_cap) {
+	size_t n = 0;
+	for (size_t i = 0; i < g_sonix_builtin_modules_count && i < 64; i++) {
+		const sonix_module_t *m = g_sonix_builtin_modules[i];
+		if (!module_available(m) || !module_enabled_from_config(m->id)) {
+			continue;
+		}
+		for (size_t t = 0; t < m->streaming_tile_count; t++) {
+			const sonix_streaming_tile_t *st = &m->streaming_tiles[t];
+			if (!sonix_caps_satisfied(g_host ? g_host->device_caps : 0, st->caps_required)) {
+				continue;
+			}
+			if (n < out_cap && out) {
+				out[n].label = st->label;
+				out[n].icon = st->icon;
+				out[n].target = st->target;
+				out[n].action = st->action;
+			}
+			n++;
+		}
+	}
+	return n;
+}

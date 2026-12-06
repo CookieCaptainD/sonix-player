@@ -32,8 +32,9 @@ typedef enum {
 } sonix_cap_t;
 
 typedef enum {
-	SONIX_MODULE_KIND_UI      = 1u << 0,
-	SONIX_MODULE_KIND_SERVICE = 1u << 1,
+	SONIX_MODULE_KIND_UI        = 1u << 0,
+	SONIX_MODULE_KIND_SERVICE   = 1u << 1,
+	SONIX_MODULE_KIND_STREAMING = 1u << 2, /* contributes tile(s) to Streaming page */
 } sonix_module_kind_t;
 
 typedef enum {
@@ -41,7 +42,7 @@ typedef enum {
 	SONIX_MODULE_SLOT_COUNT
 } sonix_module_slot_t;
 
-/* A tile contributed to the More page. */
+/* A tile contributed to the More or Streaming page. */
 typedef struct {
 	const char *id;                 /* stable module-owned id */
 	const char *label;              /* i18n key, like existing grid entries */
@@ -50,6 +51,8 @@ typedef struct {
 	void (*action)(void);           /* action, or NULL */
 	uint32_t caps_required;
 } sonix_more_tile_t;
+
+typedef sonix_more_tile_t sonix_streaming_tile_t;
 
 struct sonix_host;
 typedef struct sonix_host sonix_host_t;
@@ -82,7 +85,7 @@ typedef struct {
 	/* Return false if module must not run on this device/build. */
 	bool (*probe)(const sonix_host_t *host);
 	/* Register slots/resources. No blocking work, no LVGL-unsafe work. */
-	int (*init)(sonix_host_t *host);
+	int (*init)(const sonix_host_t *host);
 	/* Optional: start background work after UI is ready. */
 	void (*start)(void);
 	/* Optional: stop background work / disable. */
@@ -91,6 +94,10 @@ typedef struct {
 	/* More page slot (optional). */
 	size_t more_tile_count;
 	const sonix_more_tile_t *more_tiles;
+
+	/* Streaming page slot (optional). */
+	size_t streaming_tile_count;
+	const sonix_streaming_tile_t *streaming_tiles;
 } sonix_module_t;
 
 static inline bool sonix_module_api_compatible(const sonix_module_t *m) {

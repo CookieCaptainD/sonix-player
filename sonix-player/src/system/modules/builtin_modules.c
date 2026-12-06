@@ -8,6 +8,12 @@
 #include "src/gui/flappybird/flappybird.h"
 #include "src/gui/library/filespage.h"
 #include "src/gui/shell/icons.h"
+#include "src/system/lastfm/lastfm.h"
+#include "src/system/listenbrainz/listenbrainz.h"
+#include "src/gui/streaming/podcastpage.h"
+#include "src/gui/streaming/qobuzpage.h"
+#include "src/gui/streaming/radiopage.h"
+#include "src/gui/streaming/tidalpage.h"
 
 #if GB_CORE
 #include "src/gui/gearboy/gearboypage.h"
@@ -107,6 +113,117 @@ static const sonix_module_t k_mod_metronome = {
 	.more_tiles = k_metronome_tiles,
 };
 
+static int lastfm_module_init(const sonix_host_t *host) {
+	(void)host;
+	lastfm_init();
+	return 0;
+}
+
+static const sonix_module_t k_mod_lastfm = {
+	.id = "com.sonix.lastfm",
+	.name = "Last.fm",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_SERVICE,
+	.caps_required = SONIX_CAP_WIFI,
+	.init = lastfm_module_init,
+};
+
+static int listenbrainz_module_init(const sonix_host_t *host) {
+	(void)host;
+	listenbrainz_init();
+	return 0;
+}
+
+static const sonix_module_t k_mod_listenbrainz = {
+	.id = "com.sonix.listenbrainz",
+	.name = "ListenBrainz",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_SERVICE,
+	.caps_required = SONIX_CAP_WIFI,
+	.init = listenbrainz_module_init,
+};
+
+static const sonix_streaming_tile_t k_tidal_tiles[] = {
+	{ "tidal", "tidal", &icon_menu_tidal, &tidal_screen, NULL, SONIX_CAP_WIFI },
+};
+
+static const sonix_module_t k_mod_tidal = {
+	.id = "com.sonix.tidal",
+	.name = "Tidal",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_STREAMING,
+	.caps_required = SONIX_CAP_WIFI,
+	.streaming_tile_count = 1,
+	.streaming_tiles = k_tidal_tiles,
+};
+
+static const sonix_streaming_tile_t k_qobuz_tiles[] = {
+	{ "qobuz", "qobuz", &icon_menu_qobuz, &qobuz_screen, NULL, SONIX_CAP_WIFI },
+};
+
+static const sonix_module_t k_mod_qobuz = {
+	.id = "com.sonix.qobuz",
+	.name = "Qobuz",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_STREAMING,
+	.caps_required = SONIX_CAP_WIFI,
+	.streaming_tile_count = 1,
+	.streaming_tiles = k_qobuz_tiles,
+};
+
+static const sonix_streaming_tile_t k_radio_tiles[] = {
+	{ "radio", "radio", &icon_menu_radio, &radiopage_screen, NULL, SONIX_CAP_WIFI },
+};
+
+static const sonix_module_t k_mod_radio = {
+	.id = "com.sonix.radio",
+	.name = "Radio",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_STREAMING,
+	.caps_required = SONIX_CAP_WIFI,
+	.streaming_tile_count = 1,
+	.streaming_tiles = k_radio_tiles,
+};
+
+static const sonix_streaming_tile_t k_podcasts_tiles[] = {
+	{ "podcasts", "podcasts", &icon_menu_podcast, &podcast_screen, NULL, SONIX_CAP_WIFI },
+};
+
+static const sonix_module_t k_mod_podcasts = {
+	.id = "com.sonix.podcasts",
+	.name = "Podcasts",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_STREAMING,
+	.caps_required = SONIX_CAP_WIFI,
+	.streaming_tile_count = 1,
+	.streaming_tiles = k_podcasts_tiles,
+};
+
+/* Main menu sections (can be hidden). */
+static const sonix_module_t k_mod_menu_streaming = {
+	.id = "com.sonix.menu.streaming",
+	.name = "streaming",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_UI,
+	.caps_required = SONIX_CAP_NONE,
+};
+
+static const sonix_module_t k_mod_menu_more = {
+	.id = "com.sonix.menu.more",
+	.name = "more",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_UI,
+	.caps_required = SONIX_CAP_NONE,
+};
+
 const sonix_module_t *const g_sonix_builtin_modules[] = {
 	&k_mod_dac,
 #if GB_CORE
@@ -116,6 +233,14 @@ const sonix_module_t *const g_sonix_builtin_modules[] = {
 	&k_mod_files,
 	&k_mod_flappy,
 	&k_mod_metronome,
+	&k_mod_lastfm,
+	&k_mod_listenbrainz,
+	&k_mod_tidal,
+	&k_mod_qobuz,
+	&k_mod_radio,
+	&k_mod_podcasts,
+	&k_mod_menu_streaming,
+	&k_mod_menu_more,
 };
 
 const size_t g_sonix_builtin_modules_count = sizeof(g_sonix_builtin_modules) / sizeof(g_sonix_builtin_modules[0]);
