@@ -1958,13 +1958,6 @@ int main(int argc, char **argv) {
 	// the update file's name, the converter's name and the serial number.
 	sysinfo_load();
 
-	// The streaming services' application keys, and Qobuz with them. Before
-	// the GUI builds its pages, because the Qobuz page is drawn one way or
-	// the other depending on whether the keys are there.
-	streamkeys_init();
-	qobuz_init();
-	tidal_init();
-
 	/* Built-in module registry (Stage 1, compiled-in only). R1 / R3 Pro II. */
 	{
 		static sonix_host_t host;
@@ -1979,6 +1972,17 @@ int main(int argc, char **argv) {
 		host.config_set_bool = config_set_bool;
 		host.config_save = config_save;
 		module_registry_init(&host);
+	}
+
+	// The streaming services' application keys, and Qobuz with them. Before
+	// the GUI builds its pages, because the Qobuz page is drawn one way or
+	// the other depending on whether the keys are there.
+	streamkeys_init();
+	if (module_registry_is_enabled("com.sonix.qobuz")) {
+		qobuz_init();
+	}
+	if (module_registry_is_enabled("com.sonix.tidal")) {
+		tidal_init();
 	}
 
 	lv_init();
