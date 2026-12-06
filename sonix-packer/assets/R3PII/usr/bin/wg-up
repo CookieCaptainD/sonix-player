@@ -2,7 +2,21 @@
 set -e
 CONF="${1:-/usr/data/wireguard/wg0.conf}"
 IFACE="${WG_IFACE:-wg0}"
+if [ ! -f "$CONF" ]; then
+	for alt in /usr/data/wireguard/wg0.conf /mnt/sd_0/wireguard/wg0.conf /mnt/sd_0/wg0.conf /usr/data/wg0.conf; do
+		if [ -f "$alt" ]; then
+			CONF="$alt"
+			break
+		fi
+	done
+fi
 [ -f "$CONF" ] || { echo "wg-up: missing $CONF" >&2; exit 1; }
+mkdir -p /usr/data/wireguard
+if [ "$CONF" != "/usr/data/wireguard/wg0.conf" ]; then
+	cp "$CONF" /usr/data/wireguard/wg0.conf
+	chmod 600 /usr/data/wireguard/wg0.conf
+	CONF=/usr/data/wireguard/wg0.conf
+fi
 ADDR=$(grep -E '^ADDRESS=' "$CONF" | head -n1 | cut -d= -f2-)
 [ -n "$ADDR" ] || { echo "wg-up: ADDRESS missing in $CONF" >&2; exit 1; }
 TMP=/tmp/wg0.$$.conf
