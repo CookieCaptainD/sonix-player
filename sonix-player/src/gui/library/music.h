@@ -48,5 +48,10 @@ const lv_image_dsc_t *music_tile_icon(music_tile_t tile);
 
 // The page's tiles made again from the saved order.
 void music_rebuild_tiles(void);
+int music_tile_count(void);
+const char *music_tile_id(int idx);
+const char *music_tile_label(int idx);
+bool music_tile_visible(int idx);
+bool music_set_tile_visible(int idx, bool visible);
 
 #endif /* MUSIC_H */

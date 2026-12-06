@@ -205,7 +205,25 @@ static const sonix_module_t k_mod_podcasts = {
 	.streaming_tiles = k_podcasts_tiles,
 };
 
-/* Main menu sections (can be hidden). */
+/* Main menu sections (can be hidden). Music and Settings stay fixed. */
+static const sonix_module_t k_mod_menu_wireless = {
+	.id = "com.sonix.menu.wireless",
+	.name = "wireless",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_UI,
+	.caps_required = SONIX_CAP_NONE,
+};
+
+static const sonix_module_t k_mod_menu_audiobooks = {
+	.id = "com.sonix.menu.audiobooks",
+	.name = "audiobooks",
+	.api_major = SONIX_MODULE_API_MAJOR,
+	.api_minor = SONIX_MODULE_API_MINOR,
+	.kind = SONIX_MODULE_KIND_UI,
+	.caps_required = SONIX_CAP_NONE,
+};
+
 static const sonix_module_t k_mod_menu_streaming = {
 	.id = "com.sonix.menu.streaming",
 	.name = "streaming",
@@ -239,6 +257,8 @@ const sonix_module_t *const g_sonix_builtin_modules[] = {
 	&k_mod_qobuz,
 	&k_mod_radio,
 	&k_mod_podcasts,
+	&k_mod_menu_wireless,
+	&k_mod_menu_audiobooks,
 	&k_mod_menu_streaming,
 	&k_mod_menu_more,
 };

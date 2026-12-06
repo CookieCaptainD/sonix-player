@@ -16,8 +16,11 @@ const sonix_module_t *module_registry_get(size_t index);
 /* Returns number of More tiles available for current device/caps/config. */
 size_t module_registry_collect_more_tiles(grid_entry_t *out, size_t out_cap);
 size_t module_registry_collect_streaming_tiles(grid_entry_t *out, size_t out_cap);
+size_t module_registry_collect_home_tiles(grid_entry_t *out, size_t out_cap);
 
 bool module_registry_is_enabled(const char *module_id);
 void module_registry_set_enabled(const char *module_id, bool enabled);
+bool module_registry_is_on_home(const char *module_id);
+void module_registry_set_on_home(const char *module_id, bool on_home);
 
 #endif /* MODULE_REGISTRY_H */

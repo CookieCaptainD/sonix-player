@@ -20,6 +20,12 @@ static bool module_enabled_from_config(const char *id) {
 	return config_get_bool(MODULE_CFG_SECTION, key, true);
 }
 
+static bool module_on_home_from_config(const char *id) {
+	char key[128];
+	snprintf(key, sizeof(key), "%s.on_home", id);
+	return config_get_bool(MODULE_CFG_SECTION, key, false);
+}
+
 static bool module_available(const sonix_module_t *m) {
 	if (!m || !sonix_module_api_compatible(m)) {
 		return false;
@@ -103,11 +109,25 @@ void module_registry_set_enabled(const char *module_id, bool enabled) {
 	config_set_bool(MODULE_CFG_SECTION, key, enabled);
 }
 
+bool module_registry_is_on_home(const char *module_id) {
+	return module_on_home_from_config(module_id);
+}
+
+void module_registry_set_on_home(const char *module_id, bool on_home) {
+	char key[128];
+	snprintf(key, sizeof(key), "%s.on_home", module_id);
+	config_set_bool(MODULE_CFG_SECTION, key, on_home);
+}
+
+static bool module_on_home(const sonix_module_t *m) {
+	return m && module_on_home_from_config(m->id);
+}
+
 size_t module_registry_collect_more_tiles(grid_entry_t *out, size_t out_cap) {
 	size_t n = 0;
 	for (size_t i = 0; i < g_sonix_builtin_modules_count && i < 64; i++) {
 		const sonix_module_t *m = g_sonix_builtin_modules[i];
-		if (!module_available(m) || !module_enabled_from_config(m->id)) {
+		if (!module_available(m) || !module_enabled_from_config(m->id) || module_on_home(m)) {
 			continue;
 		}
 		for (size_t t = 0; t < m->more_tile_count; t++) {
@@ -131,7 +151,7 @@ size_t module_registry_collect_streaming_tiles(grid_entry_t *out, size_t out_cap
 	size_t n = 0;
 	for (size_t i = 0; i < g_sonix_builtin_modules_count && i < 64; i++) {
 		const sonix_module_t *m = g_sonix_builtin_modules[i];
-		if (!module_available(m) || !module_enabled_from_config(m->id)) {
+		if (!module_available(m) || !module_enabled_from_config(m->id) || module_on_home(m)) {
 			continue;
 		}
 		for (size_t t = 0; t < m->streaming_tile_count; t++) {
@@ -144,6 +164,36 @@ size_t module_registry_collect_streaming_tiles(grid_entry_t *out, size_t out_cap
 				out[n].icon = st->icon;
 				out[n].target = st->target;
 				out[n].action = st->action;
+			}
+			n++;
+		}
+	}
+	return n;
+}
+
+size_t module_registry_collect_home_tiles(grid_entry_t *out, size_t out_cap) {
+	size_t n = 0;
+	for (size_t i = 0; i < g_sonix_builtin_modules_count && i < 64; i++) {
+		const sonix_module_t *m = g_sonix_builtin_modules[i];
+		if (!module_available(m) || !module_enabled_from_config(m->id) || !module_on_home(m)) {
+			continue;
+		}
+		const sonix_more_tile_t *tiles = m->more_tiles;
+		size_t count = m->more_tile_count;
+		if (count == 0) {
+			tiles = m->streaming_tiles;
+			count = m->streaming_tile_count;
+		}
+		for (size_t t = 0; t < count; t++) {
+			const sonix_more_tile_t *mt = &tiles[t];
+			if (!sonix_caps_satisfied(g_host ? g_host->device_caps : 0, mt->caps_required)) {
+				continue;
+			}
+			if (n < out_cap && out) {
+				out[n].label = mt->label;
+				out[n].icon = mt->icon;
+				out[n].target = mt->target;
+				out[n].action = mt->action;
 			}
 			n++;
 		}
