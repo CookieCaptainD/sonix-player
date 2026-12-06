@@ -71,11 +71,12 @@ awk 'BEGIN{IGNORECASE=1}
   { print }
 ' "$CONF" > "$TMP"
 
-ip link show "$IFACE" >/dev/null 2>&1 || ip link add dev "$IFACE" type wireguard >> "$LOG" 2>&1 || {
+# recreate interface for clean routes/state
+ip link del dev "$IFACE" >/dev/null 2>&1 || true
+ip link add dev "$IFACE" type wireguard >> "$LOG" 2>&1 || {
 	echo "ip link add failed (no wireguard support?)" >> "$LOG"
 	rm -f "$TMP"; exit 1
 }
-ip address flush dev "$IFACE" >> "$LOG" 2>&1 || true
 ip address add "$ADDR" dev "$IFACE" >> "$LOG" 2>&1 || {
 	echo "ip addr add failed ($ADDR)" >> "$LOG"
 	rm -f "$TMP"; exit 1
@@ -103,10 +104,10 @@ wg show "$IFACE" allowed-ips 2>>"$LOG" | while read -r _peer ips; do
 				echo "skip default route $route (needs policy routing; use specific AllowedIPs)" >> "$LOG"
 				;;
 			*:*)
-				ip -6 route replace "$route" dev "$IFACE" >> "$LOG" 2>&1 || echo "route add failed $route" >> "$LOG"
+				ip -6 route replace "$route" dev "$IFACE" >> "$LOG" 2>&1 || ip -6 route add "$route" dev "$IFACE" >> "$LOG" 2>&1 || true
 				;;
 			*)
-				ip route replace "$route" dev "$IFACE" >> "$LOG" 2>&1 || echo "route add failed $route" >> "$LOG"
+				ip route replace "$route" dev "$IFACE" >> "$LOG" 2>&1 || ip route add "$route" dev "$IFACE" >> "$LOG" 2>&1 || true
 				;;
 		esac
 	done

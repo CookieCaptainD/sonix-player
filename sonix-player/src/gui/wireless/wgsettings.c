@@ -52,9 +52,14 @@ static void read_file_line(const char *path, char *out, size_t out_size) {
 	out[0] = '\0';
 	FILE *f = fopen(path, "r");
 	if (!f) return;
-	if (fgets(out, (int)out_size, f)) {
-		size_t n = strlen(out);
-		while (n > 0 && (out[n - 1] == '\n' || out[n - 1] == '\r')) out[--n] = '\0';
+	char line[256];
+	while (fgets(line, (int)sizeof(line), f)) {
+		size_t n = strlen(line);
+		while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = '\0';
+		if (line[0] == '\0') continue;
+		/* keep last meaningful line */
+		strncpy(out, line, out_size - 1);
+		out[out_size - 1] = '\0';
 	}
 	fclose(f);
 }
