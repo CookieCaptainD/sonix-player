@@ -1,30 +1,54 @@
 #!/bin/sh
-CONF="${1:-/usr/data/wireguard/wg0.conf}"
+CONF_ARG="${1:-}"
 IFACE="${WG_IFACE:-wg0}"
 LOG=/tmp/wg-ui.log
+DATA_CONF=/usr/data/wireguard/wg0.conf
+SD_CONF=""
+for c in /mnt/sd_0/wireguard/wg0.conf /mnt/sd_0/wg0.conf; do
+	[ -f "$c" ] && SD_CONF="$c" && break
+done
+
 echo "wg-up starting" > "$LOG"
 
-find_conf() {
-	if [ -f "$CONF" ]; then echo "$CONF"; return 0; fi
-	for alt in /usr/data/wireguard/wg0.conf /mnt/sd_0/wireguard/wg0.conf /mnt/sd_0/wg0.conf /usr/data/wg0.conf; do
-		if [ -f "$alt" ]; then echo "$alt"; return 0; fi
-	done
+pick_conf() {
+	# explicit arg wins
+	if [ -n "$CONF_ARG" ] && [ -f "$CONF_ARG" ]; then echo "$CONF_ARG"; return 0; fi
+	# SD config is preferred source when present
+	if [ -n "$SD_CONF" ]; then echo "$SD_CONF"; return 0; fi
+	if [ -f "$DATA_CONF" ]; then echo "$DATA_CONF"; return 0; fi
+	if [ -f /usr/data/wg0.conf ]; then echo "/usr/data/wg0.conf"; return 0; fi
 	return 1
 }
 
-CONF="$(find_conf)" || { echo "no config found" >> "$LOG"; echo "no config found" >&2; exit 1; }
+CONF="$(pick_conf)" || { echo "no config found" >> "$LOG"; echo "no config found" >&2; exit 1; }
 
 mkdir -p /usr/data/wireguard
-# normalize CRLF and copy to runtime location
+# normalize CRLF for comparison/copy
 TMP_CLEAN=/tmp/wg0.clean.$$.conf
 tr -d '\r' < "$CONF" > "$TMP_CLEAN" 2>/dev/null || cp "$CONF" "$TMP_CLEAN"
-if [ "$CONF" != "/usr/data/wireguard/wg0.conf" ]; then
-	cp "$TMP_CLEAN" /usr/data/wireguard/wg0.conf || true
-	chmod 600 /usr/data/wireguard/wg0.conf 2>/dev/null || true
+
+if [ -n "$SD_CONF" ] && [ "$CONF" = "$SD_CONF" ]; then
+	# if SD config differs (or no data copy), copy it to /usr/data as default
+	if [ ! -f "$DATA_CONF" ] || ! cmp -s "$TMP_CLEAN" "$DATA_CONF"; then
+		cp "$TMP_CLEAN" "$DATA_CONF" || true
+		chmod 600 "$DATA_CONF" 2>/dev/null || true
+		echo "copied SD config to $DATA_CONF" >> "$LOG"
+	else
+		echo "SD config unchanged" >> "$LOG"
+	fi
+	CONF="$DATA_CONF"
+	cp "$TMP_CLEAN" "$CONF"
+elif [ "$CONF" != "$DATA_CONF" ]; then
+	# non-SD explicit/legacy config: keep a normalized copy in data
+	cp "$TMP_CLEAN" "$DATA_CONF" || true
+	chmod 600 "$DATA_CONF" 2>/dev/null || true
+	CONF="$DATA_CONF"
+	cp "$TMP_CLEAN" "$CONF"
+else
+	cp "$TMP_CLEAN" "$CONF"
 fi
-CONF=/usr/data/wireguard/wg0.conf
-cp "$TMP_CLEAN" "$CONF"
 rm -f "$TMP_CLEAN"
+chmod 600 "$CONF" 2>/dev/null || true
 
 # Accept both custom format (ADDRESS=...) and standard wg format (Address = ...)
 ADDR=$(grep -i '^[[:space:]]*address[[:space:]]*=' "$CONF" | head -n1 | sed 's/^[^=]*=//; s/^[[:space:]]*//; s/[[:space:]]*$//')
