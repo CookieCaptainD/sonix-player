@@ -40,6 +40,29 @@ static void clear_clicked_cb(lv_event_t *e) {
 	}
 }
 
+static void kb_accept_cb(lv_event_t *e) {
+	listfilter_t *lf = lv_event_get_user_data(e);
+	if (!lf) return;
+	if (lf->keyboard) {
+		keyboard_set_visible(lf->keyboard, false);
+	}
+	if (lf->field) {
+		keyboard_show_caret(lf->field, false);
+		lv_obj_clear_state(lf->field, LV_STATE_FOCUSED);
+	}
+	/* Apply immediately on accept. */
+	if (lf->debounce) {
+		lv_timer_pause(lf->debounce);
+	}
+	if (lf->field) {
+		const char *text = lv_textarea_get_text(lf->field);
+		snprintf(lf->pending, sizeof(lf->pending), "%s", text ? text : "");
+	}
+	if (lf->on_change) {
+		lf->on_change(lf->pending, lf->user);
+	}
+}
+
 static void field_clicked_cb(lv_event_t *e) {
 	listfilter_t *lf = lv_event_get_user_data(e);
 	if (!lf || !lf->field) return;
@@ -94,7 +117,7 @@ void listfilter_create(listfilter_t *lf, lv_obj_t *parent, int width, int height
 	/* Keyboard for touch input (hidden until field is clicked). */
 	int kb_w = lv_obj_get_width(parent);
 	if (kb_w <= 0) kb_w = width;
-	lf->keyboard = keyboard_create(parent, kb_w, 316, lf->field, NULL, NULL, NULL, NULL);
+	lf->keyboard = keyboard_create(parent, kb_w, 316, lf->field, NULL, "ok", kb_accept_cb, lf);
 	if (lf->keyboard) {
 		lv_obj_add_flag(keyboard_obj(lf->keyboard), LV_OBJ_FLAG_HIDDEN);
 	}
