@@ -3035,15 +3035,26 @@ library_index_t *library_index_open_filtered(library_list_t kind, library_filter
 		}
 	}
 
+	char query_fold[256];
+	bool has_query = false;
+	if (query && query[0]) {
+		has_query = fold_text(query, query_fold, sizeof(query_fold)) > 0;
+	}
+
 	stmt = NULL;
 	if (ix->rows && db && sqlite3_prepare_v2(db, rows_sql, -1, &stmt, NULL) == SQLITE_OK) {
 		if (bound) {
 			sqlite3_bind_text(stmt, 1, value, -1, SQLITE_TRANSIENT);
 		}
 		while (ix->count < expected && sqlite3_step(stmt) == SQLITE_ROW) {
-			ix->rows[ix->count++] = (int32_t)sqlite3_column_int64(stmt, 0);
 			const char *second = (const char *)sqlite3_column_text(stmt, 1);
 			char letter = keyed ? library_index_letter_of_key(second) : library_index_letter(second ? second : "");
+			if (has_query) {
+				char hay_fold[512];
+				if (fold_text(second ? second : "", hay_fold, sizeof(hay_fold)) == 0) continue;
+				if (!strstr(hay_fold, query_fold)) continue;
+			}
+			ix->rows[ix->count++] = (int32_t)sqlite3_column_int64(stmt, 0);
 			ix->buckets[library_index_slot(letter)]++;
 		}
 		sqlite3_finalize(stmt);
