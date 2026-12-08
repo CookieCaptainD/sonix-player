@@ -124,9 +124,8 @@ static bool path_is_file(const char *path) {
 	return path && path[0] && stat(path, &st) == 0 && S_ISREG(st.st_mode);
 }
 
-// Finds cover art for a ROM: <rom dir>/Cover Art/<rom basename>.<ext>, as
-// suggested in the feature request. Basename comes from the ROM file, not the
-// database title.
+// Finds cover art for a ROM in "<rom dir>/Cover Art/<rom basename>.<ext>".
+// The basename comes from the ROM file, not the database title.
 static bool find_rom_cover(const gbrom_t *rom, char *out, size_t out_size) {
 	if (!rom || !rom->path[0] || !out || out_size == 0) {
 		return false;
